@@ -39,7 +39,8 @@ public class Main {
 
             try {
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create("http://localhost:8081/delay"))
+                        .uri(URI.create("http://192.168.1.241:8081/delay"))
+                        .timeout(java.time.Duration.ofSeconds(5))
                         .GET()
                         .build();
 

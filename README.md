@@ -1,13 +1,22 @@
-# Setup do Benchmark (WSL Ubuntu)
+## Setup do Benchmark
 
-O projeto foi montado para correr num setup wsl2 ubuntu, e aqui listado está o setup necessário para replicar o teste.
+O benchmark utiliza duas máquinas físicas ligadas à mesma rede local, com **WSL2 Ubuntu** na máquina principal. Esta configuração permite simular uma arquitetura de backend em que a API principal depende de um serviço externo, evitando que ambos os serviços partilhem os mesmos recursos de hardware.
 
-Para instalar os pacotes do Ubuntu:
+### 1. Máquina principal — WSL2 Ubuntu
+
+A máquina principal executa:
+- As implementações da API principal em Go, Rust e Java.
+- A ferramenta `oha`, responsável por gerar os pedidos HTTP concorrentes.
+- Os scripts de benchmark e monitorização de recursos.
+
+Para instalar os pacotes necessários do Ubuntu:
 
 ```bash
 sudo apt update
 sudo apt install -y build-essential cmake pkg-config libssl-dev curl python3 golang-go openjdk-21-jdk
 ```
+
+Instalar e configurar Rust:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -16,14 +25,55 @@ rustup toolchain install stable
 rustup default stable
 ```
 
+Instalar a ferramenta de geração de carga:
+
 ```bash
 cargo install oha
 ```
 
-Finalmente, para correr o teste:
+### 2. Segunda máquina — API secundária
 
+A segunda máquina executa exclusivamente a API secundária, implementada em Go. Este serviço simula uma dependência externa da API principal: recebe pedidos HTTP e introduz um atraso de 20 ms antes de devolver uma resposta.
+
+É necessário ter o Go instalado nesta máquina.
+
+Clonar o repositório e inicializar o módulo, caso ainda não esteja configurado:
+
+```bash
+go mod init secondary-api
 ```
+
+Iniciar o serviço:
+
+```bash
+go run main.go
+```
+
+A API fica disponível na porta `8081`, no endpoint `/delay`.
+
+A segunda máquina deve:
+- Estar ligada à mesma rede local que a máquina principal.
+- Ter o endereço IP local configurado corretamente no URL utilizado pelas três implementações da API principal.
+- Permitir ligações TCP de entrada na porta `8081` através da firewall.
+
+No ambiente utilizado, o endereço da API secundária é:
+
+```text
+http://192.168.1.241:8081/delay
+```
+
+Se o endereço IP da segunda máquina mudar, é necessário atualizar o URL nas três implementações da API principal.
+
+### 3. Executar o benchmark
+
+Antes de iniciar o benchmark, confirmar que a API secundária está em execução e acessível a partir da máquina principal.
+
+Na máquina principal, executar:
+
+```bash
 bash scripts/run_benchmarks.sh
 ```
 
-Os resultados ficam guardados numa pasta que é criada automaticamente com a data do teste.
+O script compila e inicia automaticamente as implementações da API principal, executa os testes para os diferentes níveis de concorrência e recolhe as métricas de desempenho e utilização de recursos.
+
+Os resultados são guardados numa pasta criada automaticamente, identificada pela data e hora da execução.

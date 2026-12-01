@@ -24,7 +24,7 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 
-	resp, err := httpClient.Get("http://localhost:8081/delay")
+	resp, err := httpClient.Get("http://192.168.1.241:8081/delay")
 	if err != nil {
 		http.Error(w, "Internal dependency error", http.StatusInternalServerError)
 		return

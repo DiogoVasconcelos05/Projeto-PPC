@@ -8,16 +8,15 @@ cd "$PROJECT_DIR"
 CONCURRENCIES=(10 100 1000)
 RUNTIMES=(Java Go Rust)
 
-REPETITIONS=2
-WARMUP_DURATION="5s"
-TEST_DURATION="5s"
+REPETITIONS=10
+WARMUP_DURATION="10s"
+TEST_DURATION="30s"
 
 PAYLOAD_FILE="$PROJECT_DIR/payload_1kb.json"
 RESULTS_DIR="$PROJECT_DIR/results_$(date +%Y%m%d_%H%M%S)"
 
 CURRENT_SERVER_PID=""
 CURRENT_MONITOR_PID=""
-SECONDARY_PID=""
 BUILD_DIR=""
 
 cleanup_pid() {
@@ -32,7 +31,6 @@ cleanup_pid() {
 cleanup() {
     cleanup_pid "$CURRENT_MONITOR_PID"
     cleanup_pid "$CURRENT_SERVER_PID"
-    cleanup_pid "$SECONDARY_PID"
 
     if [[ -n "$BUILD_DIR" && -d "$BUILD_DIR" ]]; then
         rm -rf -- "$BUILD_DIR"
@@ -51,6 +49,19 @@ require_command() {
 for command in awk cargo curl date go java oha python3; do
     require_command "$command"
 done
+
+SECONDARY_API_URL="http://192.168.1.241:8081/delay"
+
+echo "Checking remote secondary API..."
+
+if ! curl --silent --show-error --fail --max-time 5 \
+    "$SECONDARY_API_URL" >/dev/null; then
+    echo "Cannot reach secondary API at $SECONDARY_API_URL" >&2
+    echo "Make sure the secondary service is running and accessible." >&2
+    exit 1
+fi
+
+echo "Remote secondary API is reachable."
 
 check_port_available() {
     local port="$1"
@@ -82,7 +93,6 @@ finally:
 }
 
 check_port_available 8080
-check_port_available 8081
 
 # Check Cargo version.
 CARGO_VERSION="$(cargo --version)"
@@ -135,7 +145,6 @@ fi
 BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ppc-benchmark.XXXXXX")"
 
 echo "Building Go services..."
-go build -o "$BUILD_DIR/secondary-api" services/secondary-api/main.go
 go build -o "$BUILD_DIR/main-api-go" services/main-api-go/main.go
 
 echo "Building Rust service in release mode..."
@@ -333,11 +342,6 @@ run_runtime_at_concurrency() {
     stop_runtime
 }
 
-echo "Starting secondary I/O service on port 8081..."
-
-"$BUILD_DIR/secondary-api" &
-SECONDARY_PID=$!
-
 # Test each concurrency level, rotating the runtime order.
 for i in "${!CONCURRENCIES[@]}"; do
     concurrency="${CONCURRENCIES[$i]}"
@@ -355,9 +359,6 @@ for i in "${!CONCURRENCIES[@]}"; do
         run_runtime_at_concurrency "$runtime" "$concurrency"
     done
 done
-
-cleanup_pid "$SECONDARY_PID"
-SECONDARY_PID=""
 
 echo ""
 echo "=================================================="

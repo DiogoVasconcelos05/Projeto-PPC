@@ -28,7 +28,7 @@ async fn main() {
         .route("/api", post(api_handler))
         .layer(Extension(state));
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
+    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     println!("Rust Tokio (Axum) API a correr na porta 8080...");
     
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
@@ -43,13 +43,25 @@ async fn api_handler(
 
     let res = state
         .http_client
-        .get("http://localhost:8081/delay")
+        .get("http://192.168.1.241:8081/delay")
         .send()
         .await;
 
     match res {
         Ok(response) if response.status().is_success() => {
-            let json_response = format!(r#"{{"message":"processed","bytes":{}}}"#, payload_len);
+            if response.bytes().await.is_err() {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    [("Content-Type", "application/json")],
+                    r#"{"error":"Internal dependency error"}"#.to_string(),
+                );
+            }
+
+            let json_response = format!(
+                r#"{{"message":"processed","bytes":{}}}"#,
+                payload_len
+            );
+
             (
                 StatusCode::OK,
                 [("Content-Type", "application/json")],
