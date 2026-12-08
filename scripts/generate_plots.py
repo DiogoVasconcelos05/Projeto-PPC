@@ -10,7 +10,6 @@ OUT_DIR = "plots_output"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 df = pd.read_csv(CSV_PATH)
-df["little_avg_ms"] = (df["concurrency"] / df["throughput_rps"]) * 1000.0
 df["cpu_eff_rps_per_core"] = df["throughput_rps"] / df["avg_cpu_cores"]
 
 stats = (
@@ -19,7 +18,7 @@ stats = (
         rps_med=("throughput_rps", "median"),
         rps_q25=("throughput_rps", lambda x: np.percentile(x, 25)),
         rps_q75=("throughput_rps", lambda x: np.percentile(x, 75)),
-        little_med=("little_avg_ms", "median"),
+        p95_med=("p95_ms", "median"),
         p99_med=("p99_ms", "median"),
         rss_med=("peak_rss_mb", "median"),
         cpu_eff_med=("cpu_eff_rps_per_core", "median"),
@@ -55,18 +54,18 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "fig_throughput.pdf"), bbox_inches="tight")
 plt.close()
 
-# 2. Tail Latency (p99) vs Derived Mean (W)
+# 2. Tail Latency Scaling (p99 and p95)
 fig, ax = plt.subplots(figsize=(5.6, 4.0))
 for lang in ORDER:
     sub = stats[stats["lang"] == lang]
     ax.plot(sub["concurrency"], sub["p99_med"], marker="s", markersize=6, linewidth=2.0, label=f"{lang} ($p_{{99}}$)", color=PALETTE[lang])
-    ax.plot(sub["concurrency"], sub["little_med"], marker="o", markersize=5, linestyle="--", linewidth=1.5, alpha=0.85, label=f"{lang} (Mean $W$)", color=PALETTE[lang])
+    ax.plot(sub["concurrency"], sub["p95_med"], marker="o", markersize=5, linestyle="--", linewidth=1.5, alpha=0.85, label=f"{lang} ($p_{{95}}$)", color=PALETTE[lang])
 ax.axhline(20, color="#555555", linestyle=":", linewidth=1.2, label="Downstream I/O (20 ms)")
 ax.set_xscale("log")
 ax.set_yscale("log")
 ax.set_xticks(CONCURRENCIES)
 ax.set_xticklabels([str(c) for c in CONCURRENCIES])
-ax.set_title("Tail Latency ($p_{99}$) vs. Derived Mean ($W$)", fontweight="bold")
+ax.set_title("Tail Latency Scaling ($p_{95}$ and $p_{99}$)", fontweight="bold")
 ax.set_xlabel("Concurrency (Simultaneous Connections)")
 ax.set_ylabel("Latency (ms) [Log]")
 ax.legend(fontsize=8.2, ncol=2, frameon=True)
