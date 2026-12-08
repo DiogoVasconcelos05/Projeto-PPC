@@ -77,3 +77,24 @@ bash scripts/run_benchmarks.sh
 O script compila e inicia automaticamente as implementações da API principal, executa os testes para os diferentes níveis de concorrência e recolhe as métricas de desempenho e utilização de recursos.
 
 Os resultados são guardados numa pasta criada automaticamente, identificada pela data e hora da execução.
+
+### 4. Gerar gráficos e análise estatística
+
+Depois de executar o benchmark, instale as dependências Python necessárias:
+
+```bash
+python3 -m pip install numpy pandas matplotlib seaborn scipy scikit-posthocs
+```
+
+Na raiz do repositório, indique a pasta criada pelo benchmark e execute os scripts:
+
+```bash
+RESULTS_DIR="results_YYYYMMDD_HHMMSS" # Substitua pelo nome da pasta gerada
+
+python3 scripts/generate_plots.py "$RESULTS_DIR/summary_results.csv"
+python3 scripts/statistical_analysis.py "$RESULTS_DIR/summary_results.csv"
+```
+
+O script de gráficos cria a pasta `plots_output/` no diretório atual, com quatro figuras PDF: throughput, latência, memória RSS e eficiência de CPU. A análise estatística cria `statistical_output/` na raiz do repositório, com ficheiros CSV para estatísticas descritivas, testes de Kruskal-Wallis e comparações post-hoc de Dunn com correção de Holm.
+
+A análise estatística valida os dados antes de os processar: espera 10 execuções para cada linguagem (Rust, Go e Java) e nível de concorrência (10, 100 e 1000), num total de 90 resultados. Ambos os scripts aceitam o caminho para `summary_results.csv` como argumento; passe sempre o ficheiro da execução que pretende analisar.
